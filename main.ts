@@ -7,7 +7,7 @@
 // What it does, in order:
 //   1. reads the sealed DefiLlama snapshot (read-only; it never changes),
 //   2. builds the radar-2 board (lib/model.ts): the whole official watchlist
-//      plus an early radar filtered by the full exclusion rules,
+//      plus the radar's own finds beyond it, filtered by the full rules,
 //   3. refuses to write anything if the board fails the gate's own shape,
 //   4. writes board.json and data.js, copies dashboard/ and screenshots/
 //      alongside them, and finally writes dossier.json — the summary the
@@ -108,7 +108,7 @@ writeFileSync(
 
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ` +
-    `${rows.length} rows scored (${radar.early_size} early radar, ${radar.excluded_size} excluded by the full rules, ` +
+    `${rows.length} rows scored (${radar.early_size} beyond the watchlist, ${radar.excluded_size} excluded by the full rules, ` +
     `${radar.live_size} live set aside)\n` +
     `token radar: wrote board.json, data.js, dashboard/ (${dashboardFiles.length} files), ` +
     `screenshots/ (${shots.length} images) and dossier.json to ${outDir}\n`,

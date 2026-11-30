@@ -134,7 +134,7 @@ function renderVerdict(top) {
   claim.append('Of the ');
   claim.appendChild(el('strong', null, `${DATA.board_size} pre-token protocols`));
   claim.append(
-    ` this radar covers — ${DATA.watchlist_size} on the official watchlist and ${DATA.early_size} found below its floor — `,
+    ` this radar covers — ${DATA.watchlist_size} on the official watchlist and ${DATA.early_size} the radar found beyond it — `,
   );
   claim.appendChild(el('strong', null, top.name));
   claim.append(' carries the highest implied launch value.');
@@ -160,7 +160,7 @@ function renderHero(top) {
   left.appendChild(el('h2', null, top.name));
   const tags = el('div', 'tags');
   tags.appendChild(el('span', 'tag hot', top.category || 'Uncategorised'));
-  tags.appendChild(el('span', 'tag', top.on_watchlist ? 'Official watchlist' : 'Early radar'));
+  tags.appendChild(el('span', 'tag', top.on_watchlist ? 'Official watchlist' : 'Radar find'));
   tags.appendChild(el('span', 'tag', 'Pre-token'));
   for (const chain of top.chains) tags.appendChild(el('span', 'tag', chain));
   left.appendChild(tags);
@@ -199,7 +199,7 @@ function rowCells(row, withBar, maxImplied) {
   link.href = `#/protocol/${encodeURIComponent(row.slug)}`;
   name.appendChild(link);
   name.appendChild(document.createTextNode(' '));
-  name.appendChild(el('span', row.on_watchlist ? 'pill watch' : 'pill', row.on_watchlist ? 'watchlist' : 'early'));
+  name.appendChild(el('span', row.on_watchlist ? 'pill watch' : 'pill', row.on_watchlist ? 'watchlist' : 'radar find'));
   const cat = el('td', null, row.category || '—');
   const chains = el('td', null, row.chains.join(', ') || '—');
   const tvl = el('td', 'num', fmtUsd(row.tvl_usd));
@@ -323,7 +323,7 @@ function renderFilters(f, shown) {
   };
   status.appendChild(seg('Showing', `${shown} of ${DATA.board_size}`));
   status.appendChild(seg('Watchlist', `${DATA.watchlist_size}`));
-  status.appendChild(seg('Early radar', `${DATA.early_size}`));
+  status.appendChild(seg('Beyond the watchlist', `${DATA.early_size}`));
   status.appendChild(seg('Live comparison set', `${DATA.live_size} (separate view below)`));
   status.appendChild(seg('Data as of', DATA.as_of));
   wrap.appendChild(status);
@@ -403,17 +403,19 @@ function renderMethod(top) {
     'No 7-day change in the snapshot means no observation: the growth factor stays neutral at ×1.00, neither a bonus nor ' +
     'a penalty, and the row shows “—”. No listing date means the model internally assumes a cautious 365 days — never ' +
     'full maturity for a protocol whose age is unknown — while the row itself keeps “age unknown” in plain sight.'));
-  section.appendChild(el('h3', null, 'Why 178 rows, and why 39 familiar names are missing'));
+  section.appendChild(el('h3', null, `Why ${DATA.board_size} rows, and why ${DATA.excluded_size} familiar names are missing`));
   section.appendChild(el('p', null,
     `The board covers all ${DATA.watchlist_size} watchlist protocols, then applies the watchlist’s own definition — no token, ` +
-    'and not a wrapped, staked or bridged product of one that trades — to the pre-token protocols below the floor. A loose ' +
-    `first pass boards ${DATA.excluded_size} protocols that definition refuses (bridges, liquid-staking wrappers, exchange ` +
+    'and not a wrapped, staked or bridged product of one that trades — to every other protocol in the snapshot, above the ' +
+    `floor as well as below it: the watchlist is a floor, never a ceiling, and it left out ${DATA.rows.filter((r) => !r.on_watchlist && r.tvl_usd >= DATA.floor_usd).length} clean pre-token ` +
+    'protocols above its own floor, which this board includes. A loose first pass boards ' +
+    `${DATA.excluded_size} protocols that definition refuses (bridges, liquid-staking wrappers, exchange ` +
     'products); this board excludes them, backfills with the next clean protocols, and lands on ' +
     `${DATA.board_size} rows that all pass the full rules. The excluded ${DATA.excluded_size} are listed above, with reasons.`));
   section.appendChild(el('h3', null, 'Three fair challenges'));
   section.appendChild(el('p', null,
     '“Where do ×1.05 and ×1.10 come from?” They are stated judgements about post-launch valuation elasticity by category, ' +
-    'printed here and in every row’s breakdown so they can be disagreed with precisely. “Is 178 rows enough?” The gate ' +
+    `printed here and in every row’s breakdown so they can be disagreed with precisely. “Is ${DATA.board_size} rows enough?” The gate ` +
     'allows 100–4,000; the watchlist is covered whole, and every early row passes the full rules. “Why assume 365 days ' +
     'for an unknown age?” Because the alternative — full maturity for missing data — would pay a bonus for having no record.'));
   return section;
@@ -456,7 +458,7 @@ function renderBoard(f) {
   root.appendChild(renderMethod(top));
 
   const footer = el('footer');
-  footer.appendChild(el('span', null, `Board: ${DATA.board_size} rows · ${DATA.watchlist_size} watchlist · ${DATA.early_size} early radar`));
+  footer.appendChild(el('span', null, `Board: ${DATA.board_size} rows · ${DATA.watchlist_size} watchlist · ${DATA.early_size} beyond it`));
   footer.appendChild(el('span', null, `Live comparison: ${DATA.live_size} already-trading protocols, never ranked`));
   footer.appendChild(el('span', null, `Model ${DATA.model_version} · Data: ${DATA.source}`));
   root.appendChild(footer);
@@ -529,7 +531,7 @@ function renderDetail(row) {
   tags.appendChild(el('span', 'tag hot', `Rank #${row.rank} of ${DATA.board_size}`));
   tags.appendChild(el('span', 'tag', row.category || 'Uncategorised'));
   tags.appendChild(el('span', 'tag', 'Pre-token'));
-  tags.appendChild(el('span', 'tag', row.on_watchlist ? 'Official watchlist' : 'Early radar'));
+  tags.appendChild(el('span', 'tag', row.on_watchlist ? 'Official watchlist' : 'Radar find'));
   head.appendChild(tags);
   root.appendChild(head);
 

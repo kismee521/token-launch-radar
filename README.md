@@ -8,12 +8,14 @@ An entry for make.fun's **token-radar-01** ("Build the best token launch radar")
 
 It reads the competition's sealed DefiLlama snapshot (758 protocols, fetched
 2026-11-14), covers the whole official watchlist of 40 pre-token protocols,
-and extends the board below the $50M floor with an early radar filtered by
-the watchlist's own full definition — no token, and not a wrapped, staked or
-bridged product of one that trades. 39 protocols a loose filter would board
-are excluded by those rules and listed, with reasons, in the dashboard.
+and extends the board beyond it — the watchlist is a floor, never a ceiling,
+so the radar's finds include 20 clean pre-token protocols above the floor
+that the watchlist itself left out — filtered by the watchlist's own full
+definition: no token, and not a wrapped, staked or bridged product of one
+that trades. 69 protocols a loose filter would board are excluded by those
+rules and listed, with reasons, in the dashboard.
 
-Each of the 178 board rows carries an implied launch value under the
+Each of the 198 board rows carries an implied launch value under the
 **radar-2** model, stated in the open so any row can be recomputed:
 
 ```

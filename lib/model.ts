@@ -8,12 +8,13 @@
 // The board has two parts:
 //   1. The official watchlist (40 protocols at or above the $50M TVL floor
 //      that record no token), taken whole — the gate demands full coverage.
-//   2. An "early radar" of pre-token protocols below the floor, chosen by TVL.
-//      Unlike a loose first pass, the early radar applies the SAME exclusion
-//      rules the house used to build the watchlist (no wrapped / staked /
-//      bridged products, no exchange fronts, no versioned pools), because a
-//      wrapped product of a token that already trades is not a launch that
-//      has not happened yet.
+//   2. The radar's own finds: pre-token protocols beyond the watchlist —
+//      below its floor AND above it (the watchlist is a floor, never a
+//      ceiling) — chosen by TVL. Unlike a loose first pass, the finds apply
+//      the SAME exclusion rules the house used to build the watchlist (no
+//      wrapped / staked / bridged products, no exchange fronts, no versioned
+//      pools), because a wrapped product of a token that already trades is
+//      not a launch that has not happened yet.
 //
 // Implied value (radar-2), stated on the dashboard and in the dossier so any
 // reader can recompute every row:
@@ -385,11 +386,14 @@ export interface BoardBuild {
 }
 
 /**
- * Build the ranked board: the whole watchlist, then the early radar —
- * pre-token protocols below the floor that survive the full exclusion
- * rules, strongest TVL first, capped at EARLY_ROWS. The protocols the
- * loose filter alone would have boarded but the full rules refuse are
- * returned separately as the exclusion list, with their reasons.
+ * Build the ranked board: the whole watchlist, then the radar's own finds —
+ * every other protocol that survives the full exclusion rules, strongest
+ * TVL first, capped at EARLY_ROWS. The watchlist is a floor, never a
+ * ceiling: the finds include pre-token protocols ABOVE the floor that the
+ * watchlist itself left out (20 of them in this snapshot), not just the
+ * ones below it. The protocols the loose filter alone would have boarded
+ * but the full rules refuse are returned separately as the exclusion
+ * list, with their reasons.
  */
 export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): BoardBuild {
   const index = bySlug(snapshot.protocols);
@@ -399,10 +403,8 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     if (p !== undefined) chosen.set(slug, p);
   }
 
-  const belowFloor = snapshot.protocols.filter(
-    (p) => !chosen.has(p.slug) && p.tvl_usd < snapshot.floor_usd,
-  );
-  const looseEarly = belowFloor
+  const beyondWatchlist = snapshot.protocols.filter((p) => !chosen.has(p.slug));
+  const looseEarly = beyondWatchlist
     .filter(passesLooseFilter)
     .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
     .slice(0, EARLY_ROWS);
@@ -415,10 +417,10 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     else excluded.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason });
   }
   // Backfill from below the loose cut with protocols that pass every rule,
-  // so the early radar stays as deep as the clean pool allows.
+  // so the radar stays as deep as the clean pool allows.
   if (kept.length < EARLY_ROWS) {
     const inLoose = new Set(looseEarly.map((p) => p.slug));
-    const backfill = belowFloor
+    const backfill = beyondWatchlist
       .filter((p) => !inLoose.has(p.slug) && exclusionReason(p) === null)
       .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
       .slice(0, EARLY_ROWS - kept.length);
