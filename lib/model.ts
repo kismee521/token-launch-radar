@@ -364,7 +364,7 @@ export function impliedValue(
   };
 }
 
-const round4 = (n: number): number => Math.round(n * 1e4) / 1e4;
+const roundTo6 = (n: number): number => Math.round(n * 1e6) / 1e6;
 
 function bySlug(protocols: SnapshotProtocol[]): Map<string, SnapshotProtocol> {
   return new Map(protocols.map((p) => [p.slug, p]));
@@ -403,28 +403,22 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     if (p !== undefined) chosen.set(slug, p);
   }
 
+  // Every candidate beyond the watchlist is judged by the full rules, in
+  // TVL order. The refused count is therefore exact: it covers the whole
+  // loose pool a first pass would have boarded, not just a cut of it. The
+  // board itself takes every protocol that passes, up to EARLY_ROWS.
   const beyondWatchlist = snapshot.protocols.filter((p) => !chosen.has(p.slug));
-  const looseEarly = beyondWatchlist
-    .filter(passesLooseFilter)
-    .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
-    .slice(0, EARLY_ROWS);
-
+  const byTvl = (a: SnapshotProtocol, b: SnapshotProtocol): number =>
+    b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
   const excluded: ExcludedRow[] = [];
   const kept: SnapshotProtocol[] = [];
-  for (const p of looseEarly) {
+  for (const p of [...beyondWatchlist].sort(byTvl)) {
     const reason = exclusionReason(p);
-    if (reason === null) kept.push(p);
-    else excluded.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason });
-  }
-  // Backfill from below the loose cut with protocols that pass every rule,
-  // so the radar stays as deep as the clean pool allows.
-  if (kept.length < EARLY_ROWS) {
-    const inLoose = new Set(looseEarly.map((p) => p.slug));
-    const backfill = beyondWatchlist
-      .filter((p) => !inLoose.has(p.slug) && exclusionReason(p) === null)
-      .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
-      .slice(0, EARLY_ROWS - kept.length);
-    kept.push(...backfill);
+    if (reason === null) {
+      if (kept.length < EARLY_ROWS) kept.push(p);
+    } else if (passesLooseFilter(p)) {
+      excluded.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason });
+    }
   }
   for (const p of kept) chosen.set(p.slug, p);
 
@@ -449,8 +443,8 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     model: {
       base_multiple: model.base_multiple,
       growth_pct: s.growthPct,
-      growth_multiplier: round4(s.growthMult),
-      maturity_multiplier: round4(s.maturityMult),
+      growth_multiplier: roundTo6(s.growthMult),
+      maturity_multiplier: roundTo6(s.maturityMult),
       age_days: s.age,
       age_unknown: s.ageUnknown,
       category_multiplier: s.categoryMult,
@@ -611,7 +605,7 @@ export function farmPlan(p: SnapshotProtocol, age: number | null): FarmStepText[
     `Confirm ${p.name} still records no token: check its official site and docs for a contract address or a CoinGecko listing before spending anything. Cost: $0. Time: 15 minutes.`,
     `Prepare a fresh wallet on ${chain} with $${size + 10} of working capital plus the chain's gas token; ${p.name} counts ${p.chains.length > 1 ? `${p.chains.length} chains` : 'one chain'}, and ${chain} is where its TVL is deepest. Cost: about $10 buffer. Time: 20 minutes.`,
     `${coreAction(p, size, chain)}. Cost: $${size} committed. Time: 30 minutes including approvals.`,
-    `Add one second touchpoint inside ${p.name} — a different pool, vault or market than step 3 — with $25, so the wallet reads as a user rather than a single deposit. Cost: $25. Time: 15 minutes.`,
+    `Add a second, separate touchpoint inside ${p.name}: deposit $25 into a different pool, vault or market than the one used in step 3 — not a second deposit into the same pool — so the wallet reads as a user rather than a single deposit. Cost: $25. Time: 15 minutes.`,
     `Hold every position for at least ${hold} days and re-check the position weekly; ${ageNote}. Cost: gas only. Time: 5 minutes a week.`,
     `Review the farm every Sunday: exit if ${p.name} announces a snapshot date you cannot meet, ships a token through another vehicle, or its TVL falls by half from the level in this board. Cost: $0. Time: 10 minutes a week.`,
   ];

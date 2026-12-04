@@ -12,7 +12,7 @@ and extends the board beyond it — the watchlist is a floor, never a ceiling,
 so the radar's finds include 20 clean pre-token protocols above the floor
 that the watchlist itself left out — filtered by the watchlist's own full
 definition: no token, and not a wrapped, staked or bridged product of one
-that trades. 69 protocols a loose filter would board are excluded by those
+that trades. 91 protocols a loose filter would board are excluded by those
 rules and listed, with reasons, in the dashboard.
 
 Each of the 198 board rows carries an implied launch value under the

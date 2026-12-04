@@ -40,6 +40,14 @@ function fmtPct(n) {
   return `${sign}${rounded}%`;
 }
 
+/** A 7-day change for table cells: an arrow as well as a colour, so the
+ *  direction never depends on colour alone. */
+function fmtChange(n) {
+  if (n === null || n === undefined) return '—';
+  const arrow = n > 0 ? '↑ ' : n < 0 ? '↓ ' : '';
+  return `${arrow}${fmtPct(n)}`;
+}
+
 function holdDays(age) {
   if (age === null) return 30;
   if (age < 180) return 60;
@@ -134,7 +142,7 @@ function renderVerdict(top) {
   claim.append('Of the ');
   claim.appendChild(el('strong', null, `${DATA.board_size} pre-token protocols`));
   claim.append(
-    ` this radar covers — ${DATA.watchlist_size} on the official watchlist and ${DATA.early_size} the radar found beyond it — `,
+    ` this radar covers — ${DATA.watchlist_size} on the official watchlist, ${DATA.early_size} found beyond it — `,
   );
   claim.appendChild(el('strong', null, top.name));
   claim.append(' carries the highest implied launch value.');
@@ -146,7 +154,7 @@ function renderVerdict(top) {
     c.appendChild(el('b', null, value));
     return c;
   };
-  caps.appendChild(cap('Snapshot', DATA.as_of));
+  caps.appendChild(cap('Data as of', DATA.as_of));
   caps.appendChild(cap('Board', `${DATA.board_size} rows`));
   caps.appendChild(cap('Excluded by the full rules', `${DATA.excluded_size}`));
   wrap.appendChild(caps);
@@ -154,40 +162,56 @@ function renderVerdict(top) {
 }
 
 function renderHero(top) {
+  // Two stacked bands: identity and value on top, then reasons and first
+  // steps side by side at equal height — no half-empty column, and the
+  // whole card stays short enough for the top-10 table to share the
+  // first screen.
   const hero = el('div', 'hero');
-  const left = el('div');
-  left.appendChild(el('div', 'kicker', 'Top pick — highest implied launch value'));
-  left.appendChild(el('h2', null, top.name));
+  const headRow = el('div', 'hero-head');
+  const titleBlock = el('div');
+  titleBlock.appendChild(el('div', 'kicker', 'Top pick — highest implied launch value'));
+  titleBlock.appendChild(el('h2', null, top.name));
   const tags = el('div', 'tags');
   tags.appendChild(el('span', 'tag hot', top.category || 'Uncategorised'));
   tags.appendChild(el('span', 'tag', top.on_watchlist ? 'Official watchlist' : 'Radar find'));
   tags.appendChild(el('span', 'tag', 'Pre-token'));
-  for (const chain of top.chains) tags.appendChild(el('span', 'tag', chain));
-  left.appendChild(tags);
-  const value = el('div', 'value');
-  value.append(fmtUsd(top.implied_value_usd));
-  value.appendChild(el('small', null, `  implied launch value (${fmtFull(top.implied_value_usd)})`));
-  left.appendChild(value);
-  left.appendChild(
-    el('div', 'formula-line', '= TVL × 0.25 × growth × maturity × category × chains — full breakdown in the detail view'),
+  // The hero shows the first few chains and counts the rest: eleven chain
+  // tags would wrap the head row three lines deep and push the board off
+  // the first screen. The detail view still lists every chain.
+  const shownChains = top.chains.slice(0, 4);
+  for (const chain of shownChains) tags.appendChild(el('span', 'tag', chain));
+  if (top.chains.length > shownChains.length) {
+    tags.appendChild(el('span', 'tag', `+${top.chains.length - shownChains.length} chains`));
+  }
+  titleBlock.appendChild(tags);
+  headRow.appendChild(titleBlock);
+  const valueBlock = el('div', 'hero-value');
+  valueBlock.appendChild(el('div', 'value', fmtUsd(top.implied_value_usd)));
+  valueBlock.appendChild(el('div', 'value-label', 'implied launch value'));
+  headRow.appendChild(valueBlock);
+  hero.appendChild(headRow);
+  hero.appendChild(
+    el('div', 'formula-line', 'implied launch value = TVL × 0.25 × growth × maturity × category × chains — every factor is printed in the detail view'),
   );
-  const detailLink = el('p');
-  const a = el('a', null, `Open the full breakdown for ${top.name} →`);
-  a.href = `#/protocol/${encodeURIComponent(top.slug)}`;
-  detailLink.appendChild(a);
-  left.appendChild(detailLink);
-  hero.appendChild(left);
-
-  const right = el('div');
-  right.appendChild(el('h3', null, 'Why it ranks first'));
+  const cols = el('div', 'hero-cols');
+  const leftCol = el('div', 'hero-col');
+  leftCol.appendChild(el('h3', null, 'Why it ranks first'));
   const ul = el('ul');
   for (const reason of heroReasons(top)) ul.appendChild(el('li', null, reason));
-  right.appendChild(ul);
-  right.appendChild(el('h3', null, 'Start here (first three farm steps)'));
+  leftCol.appendChild(ul);
+  const linkP = el('p', 'hero-link');
+  const a = el('a', null, `Open the full breakdown for ${top.name} →`);
+  a.href = `#/protocol/${encodeURIComponent(top.slug)}`;
+  linkP.appendChild(a);
+  leftCol.appendChild(linkP);
+  cols.appendChild(leftCol);
+  const rightCol = el('div', 'hero-col');
+  rightCol.appendChild(el('h3', null, 'Start here — the first three farm steps'));
   const steps = el('ol', 'steps');
   for (const step of top.farm_steps.slice(0, 3)) steps.appendChild(el('li', null, step));
-  right.appendChild(steps);
-  hero.appendChild(right);
+  rightCol.appendChild(steps);
+  cols.appendChild(rightCol);
+  hero.appendChild(cols);
   return hero;
 }
 
@@ -203,7 +227,7 @@ function rowCells(row, withBar, maxImplied) {
   const cat = el('td', null, row.category || '—');
   const chains = el('td', null, row.chains.join(', ') || '—');
   const tvl = el('td', 'num', fmtUsd(row.tvl_usd));
-  const change = el('td', 'num', fmtPct(row.change_7d));
+  const change = el('td', 'num', fmtChange(row.change_7d));
   if (row.change_7d !== null) change.className += row.change_7d >= 0 ? ' pos' : ' neg';
   const implied = document.createElement('td');
   implied.className = 'num';
@@ -232,7 +256,7 @@ function tableHead(sortable) {
     ['chains', 'Chains', false],
     ['tvl_usd', 'TVL', true],
     ['change_7d', '7d change', true],
-    ['implied_value_usd', 'Implied value', true],
+    ['implied_value_usd', 'Implied launch value', true],
     ['difficulty', 'Farm difficulty', false],
   ];
   for (const [key, label, canSort] of cols) {
@@ -300,7 +324,7 @@ function renderFilters(f, shown) {
   const go = (patch) => { location.hash = boardHash({ ...f, ...patch }); };
   box.appendChild(makeSelect('Category', f.cat, [['', 'All categories'], ...categories.map((c) => [c, c])], (v) => go({ cat: v })));
   box.appendChild(makeSelect('Chain', f.chain, [['', 'All chains'], ...chains.map((c) => [c, c])], (v) => go({ chain: v })));
-  box.appendChild(makeSelect('Implied value', f.band, [['', 'Any size'], ['big', '≥ $100M'], ['mid', '$10M – $100M'], ['small', '< $10M']], (v) => go({ band: v })));
+  box.appendChild(makeSelect('Implied launch value', f.band, [['', 'Any size'], ['big', '≥ $100M'], ['mid', '$10M – $100M'], ['small', '< $10M']], (v) => go({ band: v })));
   const check = el('label', 'check');
   const cb = document.createElement('input');
   cb.type = 'checkbox';
@@ -308,12 +332,31 @@ function renderFilters(f, shown) {
   cb.addEventListener('change', () => go({ watch: cb.checked }));
   check.append(cb, document.createTextNode('Watchlist only'));
   box.appendChild(check);
-  box.appendChild(el('div', 'spacer'));
-  const exBtn = el('button', null, state.showExcluded ? 'Hide the excluded 39' : `Show the excluded ${DATA.excluded_size}`);
-  exBtn.addEventListener('click', () => { state.showExcluded = !state.showExcluded; render(); });
-  box.appendChild(exBtn);
   const wrap = document.createElement('div');
   wrap.appendChild(box);
+
+  // Active filters are echoed as removable chips, so a reader always knows
+  // exactly which slice of the board they are looking at.
+  const active = [];
+  if (f.cat) active.push([`Category: ${f.cat}`, { cat: '' }]);
+  if (f.chain) active.push([`Chain: ${f.chain}`, { chain: '' }]);
+  if (f.band) {
+    const bandLabel = { big: 'Implied launch value ≥ $100M', mid: 'Implied launch value $10M – $100M', small: 'Implied launch value < $10M' }[f.band];
+    active.push([bandLabel, { band: '' }]);
+  }
+  if (f.watch) active.push(['Watchlist only', { watch: false }]);
+  if (active.length > 0) {
+    const chips = el('div', 'chips');
+    chips.appendChild(el('span', 'chips-label', 'Filtered by:'));
+    for (const [label, patch] of active) {
+      const chip = el('button', 'chip', `${label} ×`);
+      chip.addEventListener('click', () => go(patch));
+      chips.appendChild(chip);
+    }
+    wrap.appendChild(chips);
+  }
+
+  const exRow = el('div', 'exrow');
   const status = el('div', 'statusbar');
   const seg = (label, value) => {
     const s = el('span');
@@ -321,12 +364,24 @@ function renderFilters(f, shown) {
     s.appendChild(el('b', null, value));
     return s;
   };
-  status.appendChild(seg('Showing', `${shown} of ${DATA.board_size}`));
-  status.appendChild(seg('Watchlist', `${DATA.watchlist_size}`));
-  status.appendChild(seg('Beyond the watchlist', `${DATA.early_size}`));
-  status.appendChild(seg('Live comparison set', `${DATA.live_size} (separate view below)`));
+  if (active.length > 0) {
+    status.appendChild(seg('Filtered view', `${shown} of ${DATA.board_size} rows match`));
+  } else {
+    status.appendChild(seg('Showing', `${shown} of ${DATA.board_size}`));
+    status.appendChild(seg('Watchlist', `${DATA.watchlist_size}`));
+    status.appendChild(seg('Beyond the watchlist', `${DATA.early_size}`));
+    status.appendChild(seg('Live comparison set', `${DATA.live_size} (separate view below)`));
+  }
   status.appendChild(seg('Data as of', DATA.as_of));
-  wrap.appendChild(status);
+  exRow.appendChild(status);
+  // The exclusion list is a read-only audit drawer, not a filter, so it
+  // lives on its own row, labelled as such.
+  const exBtn = el('button', 'exbtn', state.showExcluded
+    ? `Hide the excluded ${DATA.excluded_size}`
+    : `See the ${DATA.excluded_size} excluded (read-only)`);
+  exBtn.addEventListener('click', () => { state.showExcluded = !state.showExcluded; render(); });
+  exRow.appendChild(exBtn);
+  wrap.appendChild(exRow);
   if (state.showExcluded) wrap.appendChild(renderExcluded());
   return wrap;
 }
@@ -366,13 +421,15 @@ function renderLive() {
   const tbody = document.createElement('tbody');
   for (const row of DATA.live) {
     const tr = document.createElement('tr');
+    const chg = el('td', 'num', fmtChange(row.change_7d));
+    if (row.change_7d !== null) chg.className += row.change_7d >= 0 ? ' pos' : ' neg';
     tr.append(
       el('td', null, row.name),
       el('td', null, row.category || '—'),
       el('td', null, row.chains.join(', ') || '—'),
       el('td', 'num', fmtUsd(row.tvl_usd)),
       el('td', 'num', fmtUsd(row.mcap_usd)),
-      el('td', 'num', fmtPct(row.change_7d)),
+      chg,
     );
     tbody.appendChild(tr);
   }
@@ -396,7 +453,7 @@ function renderMethod(top) {
     '1,095 days of being tracked. The category multiplier prices how strongly a category’s fees and governance usually ' +
     'support a token (Dexs ×1.15 at the top, Yield Aggregator ×0.95 at the bottom; categories with only a row or two stay ' +
     'at ×1.00 — adjusting for a sample that small would be fitting noise). Running on two or more chains adds ×1.05. ' +
-    'The baseline constants are kept from the kit’s starter model so the two readings stay comparable; the extra ' +
+    'The baseline constants are kept from the baseline radar-1 model so the two readings stay comparable; the extra ' +
     'explanation here comes from the two added multipliers and from the missing-data rules below.'));
   section.appendChild(el('h3', null, 'Missing data is a stated decision, not a silent default'));
   section.appendChild(el('p', null,
@@ -466,6 +523,19 @@ function renderBoard(f) {
 
 /* ----------------------------------------------------------------- detail */
 
+/** The detail view's one-line conclusion, built from the row's own numbers:
+ *  its TVL rank on the board, how many chains it runs on, how long it has
+ *  been tracked, and which factors actually lift its value. */
+function detailConclusion(row) {
+  const tvlRank = [...DATA.rows].sort((a, b) => b.tvl_usd - a.tvl_usd).indexOf(row) + 1;
+  const drivers = ['规模'];
+  if (row.growth_multiplier > 1) drivers.push('成长');
+  if (row.category_multiplier > 1) drivers.push('赛道');
+  if (row.chain_multiplier > 1) drivers.push('多链');
+  const days = row.age_unknown || row.age_days === null ? '天数未知' : `${row.age_days} 天`;
+  return `TVL 第 ${tvlRank} 名 · ${row.chains.length} 条链 · 追踪${days} — 估值主要由${drivers.join('、')}撑起`;
+}
+
 function radarSvg(row) {
   // Six axes, each scored 0..1 against the board itself. The shape is a
   // picture of relative standing only — it never feeds the ranking, and the
@@ -505,6 +575,20 @@ function radarSvg(row) {
   shape.setAttribute('stroke', '#ffb454');
   shape.setAttribute('stroke-width', '2');
   svg.appendChild(shape);
+  // One dot per axis, carrying its score as a hover title, so the shape
+  // can be read as numbers as well as seen.
+  scores.forEach(([label, v], i) => {
+    const [x, y] = point(i, Math.max(0.04, v));
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', String(x));
+    dot.setAttribute('cy', String(y));
+    dot.setAttribute('r', '3.5');
+    dot.setAttribute('fill', '#ffb454');
+    const tip = document.createElementNS(ns, 'title');
+    tip.textContent = `${label}: ${v.toFixed(2)}`;
+    dot.appendChild(tip);
+    svg.appendChild(dot);
+  });
   scores.forEach(([label], i) => {
     const [x, y] = point(i, 1.22);
     const text = document.createElementNS(ns, 'text');
@@ -512,7 +596,7 @@ function radarSvg(row) {
     text.setAttribute('y', String(y + 4));
     text.setAttribute('text-anchor', 'middle');
     text.setAttribute('fill', '#93a7ba');
-    text.setAttribute('font-size', '11');
+    text.setAttribute('font-size', '13');
     text.textContent = label;
     svg.appendChild(text);
   });
@@ -527,6 +611,7 @@ function renderDetail(row) {
   const head = el('div', 'detail-head');
   const h1 = el('h1', null, `${row.name}`);
   head.appendChild(h1);
+  head.appendChild(el('div', 'detail-conclusion', detailConclusion(row)));
   const tags = el('div', 'tags');
   tags.appendChild(el('span', 'tag hot', `Rank #${row.rank} of ${DATA.board_size}`));
   tags.appendChild(el('span', 'tag', row.category || 'Uncategorised'));
@@ -551,16 +636,23 @@ function renderDetail(row) {
   mult.appendChild(el('span', 'op', '×'));
   mult.appendChild(factor('0.25', 'base'));
   mult.appendChild(el('span', 'op', '×'));
-  mult.appendChild(factor(`×${row.growth_multiplier.toFixed(4)}`, 'growth'));
+  // Factors print bare, six decimals: the × between them is the operator,
+  // so a × inside a factor would print the multiplication twice.
+  mult.appendChild(factor(row.growth_multiplier.toFixed(6), 'growth'));
   mult.appendChild(el('span', 'op', '×'));
-  mult.appendChild(factor(`×${row.maturity_multiplier.toFixed(4)}`, 'maturity'));
+  mult.appendChild(factor(row.maturity_multiplier.toFixed(6), 'maturity'));
   mult.appendChild(el('span', 'op', '×'));
-  mult.appendChild(factor(`×${row.category_multiplier.toFixed(4)}`, 'category'));
+  mult.appendChild(factor(row.category_multiplier.toFixed(6), 'category'));
   mult.appendChild(el('span', 'op', '×'));
-  mult.appendChild(factor(`×${row.chain_multiplier.toFixed(4)}`, 'chains'));
+  mult.appendChild(factor(row.chain_multiplier.toFixed(6), 'chains'));
   mult.appendChild(el('span', 'op', '='));
   mult.appendChild(el('span', 'equals', fmtUsd(row.implied_value_usd)));
   breakdown.appendChild(mult);
+  const exact = el('div', 'exact-line');
+  exact.append('精确模型输出：');
+  exact.appendChild(el('b', null, fmtFull(row.implied_value_usd)));
+  exact.append('（各因子按 6 位小数打印，乘积取整到美元）');
+  breakdown.appendChild(exact);
   const notes = el('ul', 'factor-notes');
   notes.appendChild(el('li', null, `TVL is the snapshot’s own figure: ${fmtFull(row.tvl_usd)} as of ${DATA.as_of}.`));
   notes.appendChild(el('li', null, row.change_7d === null
