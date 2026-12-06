@@ -378,7 +378,7 @@ function renderFilters(f, shown) {
   // lives on its own row, labelled as such.
   const exBtn = el('button', 'exbtn', state.showExcluded
     ? `Hide the excluded ${DATA.excluded_size}`
-    : `See the ${DATA.excluded_size} excluded (read-only)`);
+    : `Show the excluded ${DATA.excluded_size} (read-only)`);
   exBtn.addEventListener('click', () => { state.showExcluded = !state.showExcluded; render(); });
   exRow.appendChild(exBtn);
   wrap.appendChild(exRow);
