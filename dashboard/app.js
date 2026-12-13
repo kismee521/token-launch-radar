@@ -283,6 +283,7 @@ function sortedRows(rows) {
   out.sort((a, b) => {
     const av = a[key];
     const bv = b[key];
+    if (av === null && bv === null) return 0;
     if (av === null) return 1;
     if (bv === null) return -1;
     if (typeof av === 'string') return av.localeCompare(bv) * state.sortDir;
@@ -442,7 +443,7 @@ function renderMethod(top) {
   const section = el('section', 'method');
   section.appendChild(el('h2', null, 'How this board is built'));
   section.appendChild(el('p', null,
-    `One sealed snapshot: every protocol DefiLlama tracked at ${fmtFull(DATA.floor_usd)} of TVL or more, fetched ${DATA.as_of}. ` +
+    `One sealed snapshot: every protocol DefiLlama tracked at ${fmtFull(DATA.floor_usd)} of TVL or more, plus a clean pool of smaller finds below that floor, fetched ${DATA.as_of}. ` +
     'The snapshot holds raw records only — no ranking, no value, no plan. Everything else on this page is derived from it, in the open.'));
   const formula = el('div', 'formula',
     'implied value = TVL × 0.25 × growth × maturity × category × chains');
@@ -664,7 +665,9 @@ function renderDetail(row) {
   notes.appendChild(el('li', null, `Category: ${row.category || 'uncategorised'} — ${CATEGORY_WHY[row.category] || 'left at the neutral ×1.00; small categories are not adjusted on a sample of one or two'}.`));
   notes.appendChild(el('li', null, row.chains.length >= 2
     ? `Chains: live on ${row.chains.length} chains (${row.chains.join(', ')}), which earns the ×1.05 multi-chain factor.`
-    : 'Chains: single-chain in the snapshot, so no multi-chain factor.'));
+    : row.chains.length === 1
+      ? 'Chains: single-chain in the snapshot, so no multi-chain factor.'
+      : 'Chains: no chain recorded in the snapshot, so no multi-chain factor.'));
   breakdown.appendChild(notes);
   main.appendChild(breakdown);
 
@@ -721,5 +724,5 @@ function render(keepScroll) {
   window.scrollTo(0, keepScroll ? y : 0);
 }
 
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => render());
 render();
