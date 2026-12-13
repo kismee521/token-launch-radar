@@ -456,8 +456,8 @@ function renderMethod(top) {
   section.appendChild(el('p', null,
     'Growth reads the 7-day TVL change, clamped to −60%…+120% and weighted 0.5. Maturity rises from 0.6 to 1.0 across ' +
     '1,095 days of being tracked. The category multiplier prices how strongly a category’s fees and governance usually ' +
-    'support a token (Dexs ×1.15 at the top, Yield Aggregator ×0.95 at the bottom; categories with only a row or two stay ' +
-    'at ×1.00 — adjusting for a sample that small would be fitting noise). Running on two or more chains adds ×1.05. ' +
+    'support a token (Dexs ×1.15 at the top, Yield Aggregator ×0.95 at the bottom; only the named categories carry an ' +
+    'adjustment, everything else stays at the neutral ×1.00). Running on two or more chains adds ×1.05. ' +
     'The baseline constants are kept from the baseline radar-1 model so the two readings stay comparable; the extra ' +
     'explanation here comes from the two added multipliers and from the missing-data rules below.'));
   section.appendChild(el('h3', null, 'Missing data is a stated decision, not a silent default'));
@@ -538,7 +538,7 @@ function detailConclusion(row) {
   if (row.category_multiplier > 1) drivers.push('category');
   if (row.chain_multiplier > 1) drivers.push('multi-chain reach');
   const days = row.age_unknown || row.age_days === null ? 'age unknown' : `tracked ${row.age_days} days`;
-  return `TVL rank #${tvlRank} · ${row.chains.length} chains · ${days} — value carried mainly by ${drivers.join(', ')}`;
+  return `TVL rank #${tvlRank} · ${row.chains.length} chain${row.chains.length === 1 ? '' : 's'} · ${days} — value carried mainly by ${drivers.join(', ')}`;
 }
 
 function radarSvg(row) {
