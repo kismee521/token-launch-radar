@@ -89,7 +89,11 @@ function parseHash() {
   const [path, query] = hash.split('?');
   const params = new URLSearchParams(query || '');
   const detail = path.match(/^\/protocol\/(.+)$/);
-  if (detail) return { view: 'detail', slug: decodeURIComponent(detail[1]) };
+  if (detail) {
+    let slug = detail[1];
+    try { slug = decodeURIComponent(slug); } catch { /* keep raw slug */ }
+    return { view: 'detail', slug };
+  }
   return {
     view: 'board',
     cat: params.get('cat') || '',
@@ -662,7 +666,7 @@ function renderDetail(row) {
   notes.appendChild(el('li', null, row.age_unknown
     ? 'Maturity: listing date unknown, costed at a cautious 365 days inside the model; the row itself stays “age unknown”.'
     : `Maturity: tracked for ${row.age_days} days of the 1,095-day ramp from ×0.60 to ×1.00.`));
-  notes.appendChild(el('li', null, `Category: ${row.category || 'uncategorised'} — ${CATEGORY_WHY[row.category] || 'left at the neutral ×1.00; small categories are not adjusted on a sample of one or two'}.`));
+  notes.appendChild(el('li', null, `Category: ${row.category || 'uncategorised'} — ${CATEGORY_WHY[row.category] || 'left at the neutral ×1.00; only the named categories carry an adjustment'}.`));
   notes.appendChild(el('li', null, row.chains.length >= 2
     ? `Chains: live on ${row.chains.length} chains (${row.chains.join(', ')}), which earns the ×1.05 multi-chain factor.`
     : row.chains.length === 1

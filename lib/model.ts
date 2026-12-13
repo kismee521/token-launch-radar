@@ -605,7 +605,7 @@ export function farmPlan(p: SnapshotProtocol, age: number | null): FarmStepText[
         : `it has been tracked for ${age} days, so its record is long enough to judge the pattern`;
   const steps = [
     `Confirm ${p.name} still records no token: check its official site and docs for a contract address or a CoinGecko listing before spending anything. Cost: $0. Time: 15 minutes.`,
-    `Prepare a fresh wallet on ${chain} with $${size + 25} of working capital plus the chain's gas token; ${p.name} counts ${p.chains.length > 1 ? `${p.chains.length} chains` : 'one chain'}, and ${chain} is the first chain in its snapshot record, so start there. Cost: about $25 buffer. Time: 20 minutes.`,
+    `Prepare a fresh wallet on ${chain} with $${size + 25} of working capital plus the chain's gas token — $${size} for step 3 and $25 for step 4, gas separate; ${p.name} counts ${p.chains.length > 1 ? `${p.chains.length} chains` : 'one chain'}, and ${chain} is the first chain in its snapshot record, so start there. Cost: $0 beyond gas. Time: 20 minutes.`,
     `${coreAction(p, size, chain)}. Cost: $${size} committed. Time: 30 minutes including approvals.`,
     `Add a second, separate touchpoint inside ${p.name}: deposit $25 into a different pool, vault or market than the one used in step 3 — not a second deposit into the same pool — so the wallet reads as a user rather than a single deposit. Cost: $25. Time: 15 minutes.`,
     `Hold every position for at least ${hold} days and re-check the position weekly; ${ageNote}. Cost: gas only. Time: 5 minutes a week.`,
