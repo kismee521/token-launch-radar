@@ -265,7 +265,7 @@ function tableHead(sortable) {
       th.addEventListener('click', () => {
         if (state.sortKey === key) state.sortDir *= -1;
         else { state.sortKey = key; state.sortDir = 1; }
-        render();
+        render(true);
       });
     } else {
       th.classList.add('nosort');
@@ -379,7 +379,7 @@ function renderFilters(f, shown) {
   const exBtn = el('button', 'exbtn', state.showExcluded
     ? `Hide the excluded ${DATA.excluded_size}`
     : `Show the excluded ${DATA.excluded_size} (read-only)`);
-  exBtn.addEventListener('click', () => { state.showExcluded = !state.showExcluded; render(); });
+  exBtn.addEventListener('click', () => { state.showExcluded = !state.showExcluded; render(true); });
   exRow.appendChild(exBtn);
   wrap.appendChild(exRow);
   if (state.showExcluded) wrap.appendChild(renderExcluded());
@@ -528,12 +528,12 @@ function renderBoard(f) {
  *  been tracked, and which factors actually lift its value. */
 function detailConclusion(row) {
   const tvlRank = [...DATA.rows].sort((a, b) => b.tvl_usd - a.tvl_usd).indexOf(row) + 1;
-  const drivers = ['规模'];
-  if (row.growth_multiplier > 1) drivers.push('成长');
-  if (row.category_multiplier > 1) drivers.push('赛道');
-  if (row.chain_multiplier > 1) drivers.push('多链');
-  const days = row.age_unknown || row.age_days === null ? '天数未知' : `${row.age_days} 天`;
-  return `TVL 第 ${tvlRank} 名 · ${row.chains.length} 条链 · 追踪${days} — 估值主要由${drivers.join('、')}撑起`;
+  const drivers = ['scale'];
+  if (row.growth_multiplier > 1) drivers.push('growth');
+  if (row.category_multiplier > 1) drivers.push('category');
+  if (row.chain_multiplier > 1) drivers.push('multi-chain reach');
+  const days = row.age_unknown || row.age_days === null ? 'age unknown' : `tracked ${row.age_days} days`;
+  return `TVL rank #${tvlRank} · ${row.chains.length} chains · ${days} — value carried mainly by ${drivers.join(', ')}`;
 }
 
 function radarSvg(row) {
@@ -649,9 +649,9 @@ function renderDetail(row) {
   mult.appendChild(el('span', 'equals', fmtUsd(row.implied_value_usd)));
   breakdown.appendChild(mult);
   const exact = el('div', 'exact-line');
-  exact.append('精确模型输出：');
+  exact.append('Exact model output: ');
   exact.appendChild(el('b', null, fmtFull(row.implied_value_usd)));
-  exact.append('（各因子按 6 位小数打印，乘积取整到美元）');
+  exact.append(' (factors printed to six decimals; product rounded to whole dollars)');
   breakdown.appendChild(exact);
   const notes = el('ul', 'factor-notes');
   notes.appendChild(el('li', null, `TVL is the snapshot’s own figure: ${fmtFull(row.tvl_usd)} as of ${DATA.as_of}.`));
@@ -706,7 +706,8 @@ function renderDetail(row) {
 
 /* ------------------------------------------------------------------- init */
 
-function render() {
+function render(keepScroll) {
+  const y = window.scrollY;
   root.textContent = '';
   root.setAttribute('aria-busy', 'false');
   const route = parseHash();
@@ -717,7 +718,7 @@ function render() {
   } else {
     renderBoard(route);
   }
-  window.scrollTo(0, 0);
+  window.scrollTo(0, keepScroll ? y : 0);
 }
 
 window.addEventListener('hashchange', render);
