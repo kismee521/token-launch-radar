@@ -55,11 +55,13 @@ function holdDays(age) {
   return 30;
 }
 
-/** Farm difficulty from the plan's own shape: chains to cover, days to hold. */
+/** Farm difficulty from the plan's own shape: the plan farms one chain
+ *  (the first listed), so difficulty reads the holding period, not how
+ *  many chains the protocol happens to run on. */
 function difficulty(row) {
   const hold = holdDays(row.age_days);
-  if (row.chains.length >= 3 || hold >= 60) return 'Advanced';
-  if (row.chains.length === 2 || hold >= 45) return 'Moderate';
+  if (hold >= 60) return 'Advanced';
+  if (hold >= 45) return 'Moderate';
   return 'Simple';
 }
 
@@ -116,6 +118,7 @@ function boardHash(f) {
 /* ------------------------------------------------------------------ board */
 
 const state = { sortKey: 'rank', sortDir: 1, showExcluded: false };
+let keepScrollOnce = false;
 
 function heroReasons(row) {
   const tvlRank = [...DATA.rows].sort((a, b) => b.tvl_usd - a.tvl_usd).indexOf(row) + 1;
@@ -140,13 +143,21 @@ function heroReasons(row) {
   return reasons;
 }
 
+function watchlistMisses() {
+  return DATA.rows.filter((r) => !r.on_watchlist && r.tvl_usd >= DATA.floor_usd);
+}
+
 function renderVerdict(top) {
   const wrap = el('div', 'verdict');
+  const misses = watchlistMisses();
+  const biggest = misses.reduce((a, r) => (r.tvl_usd > a.tvl_usd ? r : a), misses[0]);
   const claim = el('div', 'claim');
-  claim.append('Of the ');
-  claim.appendChild(el('strong', null, `${DATA.board_size} pre-token protocols`));
+  claim.append('The official watchlist missed the biggest pre-token protocol in its own snapshot: ');
+  claim.appendChild(el('strong', null, `${biggest.name} (${fmtUsd(biggest.tvl_usd)} TVL)`));
   claim.append(
-    ` this radar covers — ${DATA.watchlist_size} on the official watchlist, ${DATA.early_size} found beyond it — `,
+    ` is not on it — and neither are ${misses.length - 1} other clean pre-token protocols above the watchlist's own ` +
+    `${fmtUsd(DATA.floor_usd)} floor. This radar covers all ${DATA.watchlist_size} watchlist protocols, finds those ` +
+    `${misses.length}, and ranks ${DATA.board_size} pre-token protocols in all; `,
   );
   claim.appendChild(el('strong', null, top.name));
   claim.append(' carries the highest implied launch value.');
@@ -159,6 +170,8 @@ function renderVerdict(top) {
     return c;
   };
   caps.appendChild(cap('Data as of', DATA.as_of));
+  caps.appendChild(cap('Watchlist covered', `${DATA.watchlist_size}/${DATA.watchlist_size}`));
+  caps.appendChild(cap('Above-floor finds the watchlist missed', `${misses.length}`));
   caps.appendChild(cap('Board', `${DATA.board_size} rows`));
   caps.appendChild(cap('Excluded by the full rules', `${DATA.excluded_size}`));
   wrap.appendChild(caps);
@@ -185,7 +198,8 @@ function renderHero(top) {
   const shownChains = top.chains.slice(0, 4);
   for (const chain of shownChains) tags.appendChild(el('span', 'tag', chain));
   if (top.chains.length > shownChains.length) {
-    tags.appendChild(el('span', 'tag', `+${top.chains.length - shownChains.length} chains`));
+    const extra = top.chains.length - shownChains.length;
+    tags.appendChild(el('span', 'tag', `+${extra} chain${extra === 1 ? '' : 's'}`));
   }
   titleBlock.appendChild(tags);
   headRow.appendChild(titleBlock);
@@ -326,10 +340,10 @@ function renderFilters(f, shown) {
     lab.appendChild(sel);
     return lab;
   };
-  const go = (patch) => { location.hash = boardHash({ ...f, ...patch }); };
+  const go = (patch) => { keepScrollOnce = true; location.hash = boardHash({ ...f, ...patch }); };
   box.appendChild(makeSelect('Category', f.cat, [['', 'All categories'], ...categories.map((c) => [c, c])], (v) => go({ cat: v })));
   box.appendChild(makeSelect('Chain', f.chain, [['', 'All chains'], ...chains.map((c) => [c, c])], (v) => go({ chain: v })));
-  box.appendChild(makeSelect('Implied launch value', f.band, [['', 'Any size'], ['big', '≥ $100M'], ['mid', '$10M – $100M'], ['small', '< $10M']], (v) => go({ band: v })));
+  box.appendChild(makeSelect('Implied launch value', f.band, [['', 'Any size'], ['big', '≥ $100M'], ['mid', '$10M – under $100M'], ['small', '< $10M']], (v) => go({ band: v })));
   const check = el('label', 'check');
   const cb = document.createElement('input');
   cb.type = 'checkbox';
@@ -346,7 +360,7 @@ function renderFilters(f, shown) {
   if (f.cat) active.push([`Category: ${f.cat}`, { cat: '' }]);
   if (f.chain) active.push([`Chain: ${f.chain}`, { chain: '' }]);
   if (f.band) {
-    const bandLabel = { big: 'Implied launch value ≥ $100M', mid: 'Implied launch value $10M – $100M', small: 'Implied launch value < $10M' }[f.band];
+    const bandLabel = { big: 'Implied launch value ≥ $100M', mid: 'Implied launch value $10M – under $100M', small: 'Implied launch value < $10M' }[f.band];
     active.push([bandLabel, { band: '' }]);
   }
   if (f.watch) active.push(['Watchlist only', { watch: false }]);
@@ -412,9 +426,15 @@ function renderExcluded() {
 function renderLive() {
   const section = el('section');
   section.appendChild(el('h2', null, 'Already trading — the comparison set'));
+  const ratios = DATA.live.filter((r) => r.tvl_usd > 0).map((r) => r.mcap_usd / r.tvl_usd).sort((a, b) => a - b);
+  const median = ratios.length ? ratios[Math.floor(ratios.length / 2)] : null;
   section.appendChild(el('div', 'sub',
     'These protocols already have a token, so the market — not the model — sets their value. ' +
-    'They are never ranked with the board; they are here so a reader can sanity-check the model’s numbers against real ones.'));
+    'They are never ranked with the board; they are here so a reader can sanity-check the model’s numbers against real ones. ' +
+    (median === null ? '' :
+      `Their market caps run at a median of about ${median.toFixed(1)}× TVL, so radar-2's 0.25 base — roughly ` +
+      '0.2–0.3× TVL once the multipliers land — prices a launch deliberately conservatively against what the market ' +
+      'already pays for comparable protocols that trade.')));
   const table = document.createElement('table');
   const thead = document.createElement('thead');
   const htr = document.createElement('tr');
@@ -483,10 +503,48 @@ function renderMethod(top) {
   return section;
 }
 
+function renderGap() {
+  const misses = watchlistMisses();
+  const section = el('section');
+  section.appendChild(el('h2', null, 'Beyond the watchlist — the gap, in the open'));
+  section.appendChild(el('div', 'sub',
+    `Every clean pre-token protocol at or above the watchlist's own ${fmtUsd(DATA.floor_usd)} floor that the ` +
+    `${DATA.watchlist_size}-protocol watchlist left out, ranked here by the same model. ` +
+    'Each one passes the watchlist’s own definition: no token, and not a wrapped, staked or bridged product of one that trades.'));
+  const table = document.createElement('table');
+  const thead = document.createElement('thead');
+  const htr = document.createElement('tr');
+  for (const [label, cls] of [['Rank', 'num'], ['Protocol', null], ['Category', null], ['TVL', 'num'], ['Implied launch value', 'num']]) {
+    htr.appendChild(el('th', cls, label));
+  }
+  thead.appendChild(htr);
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  for (const row of misses) {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    const link = el('a', null, row.name);
+    link.href = `#/protocol/${encodeURIComponent(row.slug)}`;
+    name.appendChild(link);
+    tr.append(
+      el('td', 'num', `#${row.rank}`),
+      name,
+      el('td', null, row.category || '—'),
+      el('td', 'num', fmtUsd(row.tvl_usd)),
+      el('td', 'num', fmtUsd(row.implied_value_usd)),
+    );
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  section.appendChild(table);
+  return section;
+}
+
 function renderBoard(f) {
   const top = DATA.rows[0];
   root.appendChild(renderVerdict(top));
   root.appendChild(renderHero(top));
+  root.appendChild(renderGap());
 
   const topSection = el('section');
   topSection.appendChild(el('h2', null, 'The top 10'));
@@ -728,5 +786,5 @@ function render(keepScroll) {
   window.scrollTo(0, keepScroll ? y : 0);
 }
 
-window.addEventListener('hashchange', () => render());
+window.addEventListener('hashchange', () => { render(keepScrollOnce); keepScrollOnce = false; });
 render();

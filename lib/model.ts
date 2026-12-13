@@ -347,9 +347,13 @@ export function impliedValue(
   const maturityMult = model.maturity_floor + maturityShare * model.maturity_range;
   const categoryMult = categoryMultiplier(protocol.category, model);
   const chainMult = chainMultiplier(protocol.chains, model);
+  // Round every multiplier to the six decimals the detail view prints,
+  // before multiplying: the printed factors then recompute the printed
+  // value to the dollar, on every row, with no hidden precision.
+  const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
   const implied = Math.max(
     1,
-    Math.round(protocol.tvl_usd * model.base_multiple * growthMult * maturityMult * categoryMult * chainMult),
+    Math.round(protocol.tvl_usd * model.base_multiple * r6(growthMult) * r6(maturityMult) * r6(categoryMult) * r6(chainMult)),
   );
   return {
     implied,
@@ -549,7 +553,10 @@ function holdDays(age: number | null): number {
 function coreAction(p: SnapshotProtocol, size: number, chain: string): string {
   const c = (p.category ?? '').toLowerCase();
   const name = p.name;
-  if (c.includes('lend') || c.includes('cdp') || c.includes('collateral')) {
+  if (c.includes('cdp') || c.includes('collateral')) {
+    return `Open a vault on ${name} on ${chain}: deposit $${size} of collateral and mint a modest amount of its stablecoin against it, keeping the ratio comfortably above liquidation`;
+  }
+  if (c.includes('lend')) {
     return `Supply $${size} of USDC as collateral to ${name} on ${chain}, then borrow a small amount against it so the position counts as active on both sides`;
   }
   if (c.includes('dex') || c.includes('yield') || c.includes('leveraged farm')) {
